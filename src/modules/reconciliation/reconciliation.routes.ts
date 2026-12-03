@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { handleReconciliation } from "./reconciliation.controller";
+import reconciliationController from "./reconciliation.controller";
 import { authenticate } from "../../shared/middleware/auth.middleware";
 
 const router = Router();
 
-router.post("/", authenticate, handleReconciliation);
+router.post("/", authenticate, reconciliationController.store);
 
 export default router;

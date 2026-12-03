@@ -12,7 +12,7 @@ import {
     NormalizedWebhookPayload,
 } from "../../webhooks/webhook.validation";
 
-export class FakePaymentGateway implements PaymentGateway {
+class FakePaymentGateway implements PaymentGateway {
     public readonly provider = "fake" as const;
 
     public verifyGenericWebhook(

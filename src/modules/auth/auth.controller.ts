@@ -1,51 +1,45 @@
-import { Request, Response, NextFunction } from "express";
+import { NextFunction, Request, Response } from "express";
 
-import {
-    registerUser,
-    loginUser,
-} from "./auth.service";
+import authService from "./auth.service";
 
-import {
-    registerSchema,
-    loginSchema,
-} from "./validation";
+class AuthController {
+    public register = async (
+        req: Request,
+        res: Response,
+        next: NextFunction
+    ): Promise<void> => {
+        try {
+            const result = await authService.registerUser(req.body);
 
-export const register = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-): Promise<void> => {
-    try {
-        const data = registerSchema.parse(req.body);
+            res.status(201).json({
+                success: true,
+                message: "Registration successful",
+                data: result,
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
 
-        const result = await registerUser(data);
+    public login = async (
+        req: Request,
+        res: Response,
+        next: NextFunction
+    ): Promise<void> => {
+        try {
+            const result = await authService.loginUser(req.body);
 
-        res.status(201).json({
-            success: true,
-            message: "Registration successful",
-            data: result,
-        });
-    } catch (error) {
-        next(error);
-    }
-};
+            res.status(200).json({
+                success: true,
+                message: "Login successful",
+                data: result,
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
+}
 
-export const login = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-): Promise<void> => {
-    try {
-        const data = loginSchema.parse(req.body);
+export const authController = new AuthController();
 
-        const result = await loginUser(data);
-
-        res.status(200).json({
-            success: true,
-            message: "Login successful",
-            data: result,
-        });
-    } catch (error) {
-        next(error);
-    }
-};
+export default authController;

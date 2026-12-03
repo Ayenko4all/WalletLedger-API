@@ -1,16 +1,13 @@
 import { Router } from "express";
 
 import { authenticate } from "../../shared/middleware/auth.middleware";
-import {
-    listUserTransactions,
-    showUserTransaction,
-} from "./transaction.controller";
+import transactionController from "./transaction.controller";
 
 const router = Router();
 
 router.use(authenticate);
 
-router.get("/", listUserTransactions);
-router.get("/:id", showUserTransaction);
+router.get("/", transactionController.index);
+router.get("/:id", transactionController.show);
 
 export default router;

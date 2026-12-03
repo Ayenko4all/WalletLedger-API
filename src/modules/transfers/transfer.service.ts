@@ -4,16 +4,32 @@ import { Transaction as DbTransaction } from "sequelize";
 
 import { Account, Transaction } from "../../models";
 import { AppError } from "../../shared/errors/AppError";
-import { postLedgerEntries } from "../ledger/ledger.service";
-import { runIdempotentOperation } from "../idempotency/idempotency.service";
-import { CreateTransferInput } from "./transfer.validation";
+import ledgerService from "../ledger/ledger.service";
+import idempotencyService from "../idempotency/idempotency.service";
+import { createTransferSchema } from "./transfer.validation";
 
-export const createTransfer = async (
-    userId: string,
-    input: CreateTransferInput,
-    idempotencyKey: string
-) => {
-    return runIdempotentOperation(
+class TransferService {
+    public async createTransfer(
+        userId: string,
+        body: unknown,
+        idempotencyKey?: string
+    ) {
+        const parsed = createTransferSchema.safeParse(body);
+
+        if (!parsed.success) {
+            throw new AppError(
+                parsed.error.issues[0]?.message ?? "Invalid transfer details",
+                422
+            );
+        }
+
+        const input = parsed.data;
+
+        if (!idempotencyKey) {
+            throw new AppError("Idempotency-Key header is required", 400);
+        }
+
+        return idempotencyService.runIdempotentOperation(
         {
             userId,
             operation: "TRANSFER",
@@ -130,7 +146,7 @@ export const createTransfer = async (
                 }
             );
 
-            await postLedgerEntries(
+            await ledgerService.postLedgerEntries(
                 {
                     transactionId: transfer.id,
                     entries: [
@@ -153,5 +169,10 @@ export const createTransfer = async (
                 transaction: dbTransaction,
             });
         }
-    );
-};
+        );
+    }
+}
+
+export const transferService = new TransferService();
+
+export default transferService;

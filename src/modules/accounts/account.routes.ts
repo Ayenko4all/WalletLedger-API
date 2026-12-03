@@ -1,23 +1,17 @@
 import { Router } from "express";
 import { authenticate } from "../../shared/middleware/auth.middleware";
-
-import {
-    createWallet,
-    listWallets,
-    showWallet,
-    showWalletBalance,
-} from "./account.controller";
+import accountController from "./account.controller";
 
 const router = Router();
 
 router.use(authenticate);
 
-router.post("/", createWallet);
+router.post("/", accountController.store);
 
-router.get("/", listWallets);
+router.get("/", accountController.index);
 
-router.get("/:id/balance", showWalletBalance);
+router.get("/:id/balance", accountController.showBalance);
 
-router.get("/:id", showWallet);
+router.get("/:id", accountController.show);
 
 export default router;

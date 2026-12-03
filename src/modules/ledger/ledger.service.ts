@@ -13,10 +13,11 @@ type LedgerPostingInput = {
     }[];
 };
 
-export const postLedgerEntries = async (
-    input: LedgerPostingInput,
-    existingTransaction?: DbTransaction
-) => {
+class LedgerService {
+    public async postLedgerEntries(
+        input: LedgerPostingInput,
+        existingTransaction?: DbTransaction
+    ) {
     const execute = async (dbTransaction: DbTransaction) => {
         // 1. Lock the transaction record
         const transactionRecord = await Transaction.findByPk(
@@ -250,11 +251,15 @@ export const postLedgerEntries = async (
         };
     };
 
-    // 13. Reuse an existing transaction when supplied.
-    // Otherwise, create a new database transaction.
-    if (existingTransaction) {
-        return execute(existingTransaction);
-    }
+        // Reuse an existing transaction when supplied; otherwise create one.
+        if (existingTransaction) {
+            return execute(existingTransaction);
+        }
 
-    return sequelize.transaction(execute);
-};
+        return sequelize.transaction(execute);
+    }
+}
+
+export const ledgerService = new LedgerService();
+
+export default ledgerService;

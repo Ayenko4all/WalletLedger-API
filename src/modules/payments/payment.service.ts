@@ -260,14 +260,14 @@ class PaymentService {
         }
 
         if (transaction.type === "DEPOSIT") {
-            const { completeDeposit, failDeposit } = await import(
+            const { default: depositService } = await import(
                 "../deposits/deposit.service"
             );
 
             if (payload.status === "SUCCESSFUL") {
-                await completeDeposit(transaction.id);
+                await depositService.completeDeposit(transaction.id);
             } else {
-                await failDeposit(
+                await depositService.failDeposit(
                     transaction.id,
                     `Payment failed at ${webhookEvent.provider}.`
                 );
@@ -277,14 +277,14 @@ class PaymentService {
         }
 
         if (transaction.type === "WITHDRAWAL") {
-            const { completeWithdrawal, failWithdrawal } = await import(
+            const { default: withdrawalService } = await import(
                 "../withdrawals/withdrawal.service"
             );
 
             if (payload.status === "SUCCESSFUL") {
-                await completeWithdrawal(transaction.id);
+                await withdrawalService.completeWithdrawal(transaction.id);
             } else {
-                await failWithdrawal(
+                await withdrawalService.failWithdrawal(
                     transaction.id,
                     `Payout failed at ${webhookEvent.provider}.`
                 );

@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { handleWebhook } from "./webhook.controller";
+import webhookController from "./webhook.controller";
 
 const router = Router();
 
-router.post("/", handleWebhook);
-router.post("/:provider", handleWebhook);
+router.post("/", webhookController.store);
+router.post("/:provider", webhookController.store);
 
 export default router;

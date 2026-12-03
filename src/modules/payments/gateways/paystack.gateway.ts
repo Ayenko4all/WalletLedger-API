@@ -8,7 +8,7 @@ import {
     DepositPaymentDetails,
     PaymentIntent,
 } from "../payment.types";
-import { StripeGateway } from "./stripe.gateway";
+import stripeGateway from "./stripe.gateway";
 import {
     NormalizedWebhookPayload,
     paystackWebhookPayloadSchema,
@@ -22,7 +22,7 @@ const initializationResponseSchema = z.object({
     }).optional(),
 });
 
-export class PaystackGateway implements PaymentGateway {
+class PaystackGateway implements PaymentGateway {
     public readonly provider = "paystack" as const;
 
      public async initialize(
@@ -51,7 +51,7 @@ export class PaystackGateway implements PaymentGateway {
                         ...(env.paymentCallbackUrl
                             ? {
                                   callback_url:
-                                      StripeGateway.getReturnUrl(),
+                                      stripeGateway.getReturnUrl(),
                               }
                             : {}),
                         metadata: {

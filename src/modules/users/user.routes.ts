@@ -1,16 +1,13 @@
 import { Router } from "express";
 
 import { authenticate } from "../../shared/middleware/auth.middleware";
-import {
-    editUserProfile,
-    showUserProfile,
-} from "./user.controller";
+import userController from "./user.controller";
 
 const router = Router();
 
 router.use(authenticate);
 
-router.get("/me", showUserProfile);
-router.patch("/me", editUserProfile);
+router.get("/me", userController.show);
+router.patch("/me", userController.update);
 
 export default router;

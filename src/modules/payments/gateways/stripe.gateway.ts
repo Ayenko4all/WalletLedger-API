@@ -9,7 +9,7 @@ import {
 } from "../payment.types";
 import type { NormalizedWebhookPayload } from "../../webhooks/webhook.validation";
 
-export class StripeGateway implements PaymentGateway {
+class StripeGateway implements PaymentGateway {
     public readonly provider = "stripe" as const;
 
     public async initialize(
@@ -56,12 +56,12 @@ export class StripeGateway implements PaymentGateway {
                             accountId: intent.accountId,
                         },
                     },
-                    success_url: StripeGateway.getReturnUrl(
+                    success_url: this.getReturnUrl(
                         intent.reference,
                         "success",
                         true
                     ),
-                    cancel_url: StripeGateway.getReturnUrl(
+                    cancel_url: this.getReturnUrl(
                         intent.reference,
                         "cancelled",
                         false
@@ -207,7 +207,7 @@ export class StripeGateway implements PaymentGateway {
         };
     }
 
-    public static getReturnUrl(
+    public getReturnUrl(
         reference?: string,
         status?: "success" | "cancelled",
         includeSessionId = false

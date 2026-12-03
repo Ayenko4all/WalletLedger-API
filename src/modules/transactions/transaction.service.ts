@@ -2,6 +2,10 @@ import { QueryTypes } from "sequelize";
 
 import sequelize from "../../config/database";
 import { AppError } from "../../shared/errors/AppError";
+import {
+    listTransactionsQuerySchema,
+    transactionIdParamsSchema,
+} from "./transaction.validation";
 
 export interface UserTransaction {
     id: string;
@@ -65,16 +69,17 @@ const transactionColumns = `
     t.updated_at AS "updatedAt"
 `;
 
-export const getUserTransactions = async (
-    userId: string,
-    page: number,
-    limit: number
-): Promise<TransactionPage> => {
-    const offset = (page - 1) * limit;
-    const replacements = { userId };
+class TransactionService {
+    public async getUserTransactions(
+        userId: string,
+        query: unknown
+    ): Promise<TransactionPage> {
+        const { page, limit } = listTransactionsQuerySchema.parse(query);
+        const offset = (page - 1) * limit;
+        const replacements = { userId };
 
-    const [countRows, transactions] = await Promise.all([
-        sequelize.query<TransactionCountRow>(
+        const [countRows, transactions] = await Promise.all([
+            sequelize.query<TransactionCountRow>(
             `
             SELECT COUNT(*)::text AS total
             FROM transactions t
@@ -84,8 +89,8 @@ export const getUserTransactions = async (
                 replacements,
                 type: QueryTypes.SELECT,
             }
-        ),
-        sequelize.query<UserTransaction>(
+            ),
+            sequelize.query<UserTransaction>(
             `
             SELECT ${transactionColumns}
             FROM transactions t
@@ -98,27 +103,28 @@ export const getUserTransactions = async (
                 replacements: { userId, limit, offset },
                 type: QueryTypes.SELECT,
             }
-        ),
-    ]);
+            ),
+        ]);
 
-    const total = Number(countRows[0]?.total ?? 0);
+        const total = Number(countRows[0]?.total ?? 0);
 
-    return {
-        data: transactions,
-        pagination: {
-            page,
-            limit,
-            total,
-            totalPages: Math.ceil(total / limit),
-        },
-    };
-};
+        return {
+            data: transactions,
+            pagination: {
+                page,
+                limit,
+                total,
+                totalPages: Math.ceil(total / limit),
+            },
+        };
+    }
 
-export const getUserTransaction = async (
-    userId: string,
-    transactionId: string
-): Promise<UserTransaction> => {
-    const transactions = await sequelize.query<UserTransaction>(
+    public async getUserTransaction(
+        userId: string,
+        params: unknown
+    ): Promise<UserTransaction> {
+        const { id: transactionId } = transactionIdParamsSchema.parse(params);
+        const transactions = await sequelize.query<UserTransaction>(
         `
         SELECT ${transactionColumns}
         FROM transactions t
@@ -130,13 +136,18 @@ export const getUserTransaction = async (
             replacements: { userId, transactionId },
             type: QueryTypes.SELECT,
         }
-    );
+        );
 
-    const transaction = transactions[0];
+        const transaction = transactions[0];
 
-    if (!transaction) {
-        throw new AppError("Transaction not found", 404);
+        if (!transaction) {
+            throw new AppError("Transaction not found", 404);
+        }
+
+        return transaction;
     }
+}
 
-    return transaction;
-};
+export const transactionService = new TransactionService();
+
+export default transactionService;

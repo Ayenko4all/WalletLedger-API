@@ -2,7 +2,7 @@ import { UniqueConstraintError } from "sequelize";
 
 import { User } from "../../models";
 import { AppError } from "../../shared/errors/AppError";
-import { UpdateUserProfileInput } from "./user.validation";
+import { updateUserProfileSchema } from "./user.validation";
 
 export interface UserProfile {
     id: string;
@@ -47,37 +47,42 @@ const toUserProfile = (user: User): UserProfile => ({
     updatedAt: user.updatedAt,
 });
 
-export const getUserProfile = async (
-    userId: string
-): Promise<UserProfile> => {
-    const user = await findActiveUser(userId);
+class UserService {
+    public async getUserProfile(userId: string): Promise<UserProfile> {
+        const user = await findActiveUser(userId);
 
-    return toUserProfile(user);
-};
-
-export const updateUserProfile = async (
-    userId: string,
-    input: UpdateUserProfileInput
-): Promise<UserProfile> => {
-    const user = await findActiveUser(userId);
-
-    if (input.name !== undefined) {
-        user.name = input.name;
+        return toUserProfile(user);
     }
 
-    if (input.email !== undefined) {
-        user.email = input.email;
-    }
+    public async updateUserProfile(
+        userId: string,
+        body: unknown
+    ): Promise<UserProfile> {
+        const input = updateUserProfileSchema.parse(body);
+        const user = await findActiveUser(userId);
 
-    try {
-        await user.save();
-    } catch (error) {
-        if (error instanceof UniqueConstraintError) {
-            throw new AppError("Email already registered", 409);
+        if (input.name !== undefined) {
+            user.name = input.name;
         }
 
-        throw error;
-    }
+        if (input.email !== undefined) {
+            user.email = input.email;
+        }
 
-    return toUserProfile(user);
-};
+        try {
+            await user.save();
+        } catch (error) {
+            if (error instanceof UniqueConstraintError) {
+                throw new AppError("Email already registered", 409);
+            }
+
+            throw error;
+        }
+
+        return toUserProfile(user);
+    }
+}
+
+export const userService = new UserService();
+
+export default userService;

@@ -9,6 +9,8 @@ import { env } from "../../config/environment";
 import {
     RegisterInput,
     LoginInput,
+    registerSchema,
+    loginSchema,
 } from "./validation";
 
 const SALT_ROUNDS = 12;
@@ -21,72 +23,80 @@ const generateToken = (userId: string): string => {
     );
 };
 
-export const registerUser = async (data: RegisterInput) => {
-    const email = data.email.toLowerCase();
+class AuthService {
+    public async registerUser(body: unknown) {
+        const data: RegisterInput = registerSchema.parse(body);
+        const email = data.email.toLowerCase();
 
-    const existingUser = await User.findOne({
-        where: { email },
-    });
+        const existingUser = await User.findOne({
+            where: { email },
+        });
 
-    if (existingUser) {
-        throw new AppError("Email already registered", 409);
+        if (existingUser) {
+            throw new AppError("Email already registered", 409);
+        }
+
+        const hashedPassword = await bcrypt.hash(
+            data.password,
+            SALT_ROUNDS
+        );
+
+        const user = await User.create({
+            name: data.name,
+            email,
+            password: hashedPassword,
+        });
+
+        const token = generateToken(user.id);
+
+        return {
+            user: {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+            },
+            token,
+        };
     }
 
-    const hashedPassword = await bcrypt.hash(
-        data.password,
-        SALT_ROUNDS
-    );
+    public async loginUser(body: unknown) {
+        const data: LoginInput = loginSchema.parse(body);
+        const email = data.email.toLowerCase();
 
-    const user = await User.create({
-        name: data.name,
-        email,
-        password: hashedPassword,
-    });
+        const user = await User.findOne({
+            where: { email },
+        });
 
-    const token = generateToken(user.id);
+        if (!user) {
+            throw new AppError("Invalid credentials", 401);
+        }
 
-    return {
-        user: {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-        },
-        token,
-    };
-};
+        if (!user.isActive) {
+            throw new AppError("Account is inactive", 403);
+        }
 
-export const loginUser = async (data: LoginInput) => {
-    const email = data.email.toLowerCase();
+        const passwordMatches = await bcrypt.compare(
+            data.password,
+            user.password
+        );
 
-    const user = await User.findOne({
-        where: { email },
-    });
+        if (!passwordMatches) {
+            throw new AppError("Invalid credentials", 401);
+        }
 
-    if (!user) {
-        throw new AppError("Invalid credentials", 401);
+        const token = generateToken(user.id);
+
+        return {
+            user: {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+            },
+            token,
+        };
     }
+}
 
-    if (!user.isActive) {
-        throw new AppError("Account is inactive", 403);
-    }
+export const authService = new AuthService();
 
-    const passwordMatches = await bcrypt.compare(
-        data.password,
-        user.password
-    );
-
-    if (!passwordMatches) {
-        throw new AppError("Invalid credentials", 401);
-    }
-
-    const token = generateToken(user.id);
-
-    return {
-        user: {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-        },
-        token,
-    };
-};
+export default authService;

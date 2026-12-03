@@ -1,6 +1,6 @@
 import sequelize from "../../src/config/database";
 import { Account, Transaction } from "../../src/models";
-import { postLedgerEntries } from "../../src/modules/ledger/ledger.service";
+import ledgerService from "../../src/modules/ledger/ledger.service";
 
 const testLedger = async (): Promise<void> => {
     try {
@@ -37,7 +37,7 @@ const testLedger = async (): Promise<void> => {
             },
         });
 
-        const result = await postLedgerEntries({
+        const result = await ledgerService.postLedgerEntries({
             transactionId: transactionRecord.id,
             entries: [
                 {

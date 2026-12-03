@@ -1,12 +1,12 @@
 import { AppError } from "../../shared/errors/AppError";
 import { env } from "../../config/environment";
 import { PaymentGateway } from "./contracts/payment-gateway";
-import { FakePaymentGateway } from "./gateways/fake-payment.gateway";
-import { PaystackGateway } from "./gateways/paystack.gateway";
-import { StripeGateway } from "./gateways/stripe.gateway";
+import fakePaymentGateway from "./gateways/fake-payment.gateway";
+import paystackGateway from "./gateways/paystack.gateway";
+import stripeGateway from "./gateways/stripe.gateway";
 import { PaymentProvider } from "./payment.types";
 
-export class PaymentManager {
+class PaymentManager {
     private readonly gateways = new Map<PaymentProvider, PaymentGateway>();
 
     public resolveProvider(
@@ -50,13 +50,13 @@ export class PaymentManager {
 
         switch (provider) {
             case "stripe":
-                gateway = new StripeGateway();
+                gateway = stripeGateway;
                 break;
             case "paystack":
-                gateway = new PaystackGateway();
+                gateway = paystackGateway;
                 break;
             case "fake":
-                gateway = new FakePaymentGateway();
+                gateway = fakePaymentGateway;
                 break;
         }
 

@@ -56,19 +56,18 @@ const canonicalize = (value: unknown): string => {
         .join(",")}}`;
 };
 
-export const generateRequestHash = (
-    payload: Record<string, unknown>
-): string => {
-    return createHash("sha256")
-        .update(canonicalize(payload))
-        .digest("hex");
-};
+class IdempotencyService {
+    public generateRequestHash(payload: Record<string, unknown>): string {
+        return createHash("sha256")
+            .update(canonicalize(payload))
+            .digest("hex");
+    }
 
-export const claimIdempotencyKey = async (
-    input: IdempotencyClaim,
-    dbTransaction: DbTransaction
-): Promise<IdempotencyClaimResult> => {
-    const requestHash = generateRequestHash(input.payload);
+    public async claimIdempotencyKey(
+        input: IdempotencyClaim,
+        dbTransaction: DbTransaction
+    ): Promise<IdempotencyClaimResult> {
+    const requestHash = this.generateRequestHash(input.payload);
 
     const rows = await sequelize.query<IdempotencyRow>(
         `
@@ -166,13 +165,13 @@ export const claimIdempotencyKey = async (
         "This request cannot be replayed. Please try again later.",
         409
     );
-};
+    }
 
-export const completeIdempotencyKey = async (
-    id: string,
-    transactionId: string,
-    dbTransaction: DbTransaction
-): Promise<void> => {
+    public async completeIdempotencyKey(
+        id: string,
+        transactionId: string,
+        dbTransaction: DbTransaction
+    ): Promise<void> {
     await sequelize.query(
         `
         UPDATE idempotency_keys
@@ -190,23 +189,23 @@ export const completeIdempotencyKey = async (
             transaction: dbTransaction,
         }
     );
-};
+    }
 
-export const getIdempotencyTransaction = async (
-    transactionId: string,
-    dbTransaction?: DbTransaction
-): Promise<WalletTransaction | null> => {
-    return WalletTransaction.findByPk(transactionId, {
-        transaction: dbTransaction,
-    });
-};
+    public async getIdempotencyTransaction(
+        transactionId: string,
+        dbTransaction?: DbTransaction
+    ): Promise<WalletTransaction | null> {
+        return WalletTransaction.findByPk(transactionId, {
+            transaction: dbTransaction,
+        });
+    }
 
-export const runIdempotentOperation = async (
-    input: IdempotentOperationInput,
-    execute: (dbTransaction: DbTransaction) => Promise<WalletTransaction>
-): Promise<IdempotencyResult> => {
+    public async runIdempotentOperation(
+        input: IdempotentOperationInput,
+        execute: (dbTransaction: DbTransaction) => Promise<WalletTransaction>
+    ): Promise<IdempotencyResult> {
     return sequelize.transaction(async (dbTransaction) => {
-        const claim = await claimIdempotencyKey(
+        const claim = await this.claimIdempotencyKey(
             {
                 userId: input.userId,
                 operation: input.operation,
@@ -247,7 +246,7 @@ export const runIdempotentOperation = async (
 
         const result = await execute(dbTransaction);
 
-        await completeIdempotencyKey(
+        await this.completeIdempotencyKey(
             claim.id,
             result.id,
             dbTransaction
@@ -258,4 +257,9 @@ export const runIdempotentOperation = async (
             transaction: result,
         };
     });
-};
+    }
+}
+
+export const idempotencyService = new IdempotencyService();
+
+export default idempotencyService;

@@ -1,53 +1,52 @@
-import { Request, Response, NextFunction } from "express";
+import { NextFunction, Request, Response } from "express";
 
-import {
-    getUserTransaction,
-    getUserTransactions,
-} from "./transaction.service";
-import {
-    listTransactionsQuerySchema,
-    transactionIdParamsSchema,
-} from "./transaction.validation";
+import transactionService from "./transaction.service";
 
-export const listUserTransactions = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-) => {
-    try {
-        const query = listTransactionsQuerySchema.parse(req.query);
-        const result = await getUserTransactions(
-            req.userId!,
-            query.page,
-            query.limit
-        );
+class TransactionController {
+    public index = async (
+        req: Request,
+        res: Response,
+        next: NextFunction
+    ): Promise<void> => {
+        try {
+            const result = await transactionService.getUserTransactions(
+                req.userId!,
+                req.query
+            );
 
-        return res.status(200).json({
-            success: true,
-            message: "Transactions retrieved successfully",
-            data: result.data,
-            pagination: result.pagination,
-        });
-    } catch (error) {
-        next(error);
-    }
-};
+            res.status(200).json({
+                success: true,
+                message: "Transactions retrieved successfully",
+                data: result.data,
+                pagination: result.pagination,
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
 
-export const showUserTransaction = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-) => {
-    try {
-        const { id } = transactionIdParamsSchema.parse(req.params);
-        const transaction = await getUserTransaction(req.userId!, id);
+    public show = async (
+        req: Request,
+        res: Response,
+        next: NextFunction
+    ): Promise<void> => {
+        try {
+            const transaction = await transactionService.getUserTransaction(
+                req.userId!,
+                req.params
+            );
 
-        return res.status(200).json({
-            success: true,
-            message: "Transaction retrieved successfully",
-            data: transaction,
-        });
-    } catch (error) {
-        next(error);
-    }
-};
+            res.status(200).json({
+                success: true,
+                message: "Transaction retrieved successfully",
+                data: transaction,
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
+}
+
+export const transactionController = new TransactionController();
+
+export default transactionController;

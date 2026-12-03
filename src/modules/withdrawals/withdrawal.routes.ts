@@ -1,11 +1,11 @@
 import { Router } from "express";
-import { createWithdrawalRequest } from "./withdrawal.controller";
+import withdrawalController from "./withdrawal.controller";
 import { authenticate } from "../../shared/middleware/auth.middleware";
 
 const router = Router();
 
 router.use(authenticate);
 
-router.post("/", createWithdrawalRequest);
+router.post("/", withdrawalController.store);
 
 export default router;
