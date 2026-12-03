@@ -1,0 +1,92 @@
+
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+
+import User from "../../models/User";
+import { AppError } from "../../shared/errors/AppError";
+import { env } from "../../config/environment";
+
+import {
+    RegisterInput,
+    LoginInput,
+} from "./validation";
+
+const SALT_ROUNDS = 12;
+
+const generateToken = (userId: string): string => {
+    return jwt.sign(
+        { sub: userId },
+        env.JWT_SECRET,
+        { expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions["expiresIn"] }
+    );
+};
+
+export const registerUser = async (data: RegisterInput) => {
+    const email = data.email.toLowerCase();
+
+    const existingUser = await User.findOne({
+        where: { email },
+    });
+
+    if (existingUser) {
+        throw new AppError("Email already registered", 409);
+    }
+
+    const hashedPassword = await bcrypt.hash(
+        data.password,
+        SALT_ROUNDS
+    );
+
+    const user = await User.create({
+        name: data.name,
+        email,
+        password: hashedPassword,
+    });
+
+    const token = generateToken(user.id);
+
+    return {
+        user: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+        },
+        token,
+    };
+};
+
+export const loginUser = async (data: LoginInput) => {
+    const email = data.email.toLowerCase();
+
+    const user = await User.findOne({
+        where: { email },
+    });
+
+    if (!user) {
+        throw new AppError("Invalid credentials", 401);
+    }
+
+    if (!user.isActive) {
+        throw new AppError("Account is inactive", 403);
+    }
+
+    const passwordMatches = await bcrypt.compare(
+        data.password,
+        user.password
+    );
+
+    if (!passwordMatches) {
+        throw new AppError("Invalid credentials", 401);
+    }
+
+    const token = generateToken(user.id);
+
+    return {
+        user: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+        },
+        token,
+    };
+};

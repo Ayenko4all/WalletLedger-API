@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.testing
+coverage/
+*.log
+CUSTOM_COMMANDS.md
+

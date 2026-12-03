@@ -1,0 +1,59 @@
+{
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "build": "tsc --noEmit && esbuild src/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "migration:create": "tsx scripts/create-migration.ts",
+    "migration:run": "node -r tsx/cjs ./node_modules/sequelize-cli/lib/sequelize db:migrate --migrations-path src/database/migrations",
+    "migration:undo": "node -r tsx/cjs ./node_modules/sequelize-cli/lib/sequelize db:migrate:undo --migrations-path src/database/migrations",
+    "db:seed": "tsx src/database/seeders/DatabaseSeeder.ts",
+    "make:job": "tsx scripts/create-job.ts",
+    "seed:system-accounts": "node -r tsx/cjs ./node_modules/sequelize-cli/lib/sequelize db:seed --seed system-accounts.seeder.ts --seeders-path src/database/seeders",
+    "seeder:create": "tsx scripts/create-seeder.ts",
+    "test": "tsx tests/run-tests.ts"
+  },
+  "dependencies": {
+    "@ngrok/ngrok": "^1.8.1",
+    "bcrypt": "^6.0.0",
+    "bullmq": "^6.7.10",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-async-handler": "^1.2.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "ioredis": "^6.1.1",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.37.8",
+    "stripe": "^23.2.0",
+    "swagger-jsdoc": "^6.3.0",
+    "swagger-ui-express": "^5.0.1",
+    "uuid": "^11.1.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.6.6",
+    "@types/swagger-jsdoc": "^6.0.4",
+    "@types/swagger-ui-express": "^4.1.8",
+    "@types/uuid": "^10.0.0",
+    "esbuild": "^0.28.2",
+    "sequelize-cli": "^6.6.5",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "glob": "14.0.6",
+    "minimatch": "11.0.9",
+    "sequelize": {
+      "uuid": "11.1.1"
+    }
+  }
+}
