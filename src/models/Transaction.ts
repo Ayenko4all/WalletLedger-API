@@ -20,6 +20,7 @@ export interface TransactionMetadata {
     paymentClientSecret?: string;
     paymentAuthorizationUrl?: string;
     paymentFlow?: "STRIPE_CHECKOUT";
+    notificationEmailSentFor?: string[];
     [key: string]: unknown;
 }
 

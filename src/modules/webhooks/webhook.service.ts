@@ -14,6 +14,30 @@ interface WebhookInput {
 }
 
 class WebhookService {
+    private readonly sensitivePayloadField =
+        /authorization|secret|token|password|signature|card|cvc|cvv|email|phone|address|billing|shipping|customer/i;
+
+    public sanitizeWebhookPayload(payload: unknown): unknown {
+        if (Array.isArray(payload)) {
+            return payload.map((value) =>
+                this.sanitizeWebhookPayload(value)
+            );
+        }
+
+        if (typeof payload !== "object" || payload === null) {
+            return payload;
+        }
+
+        return Object.fromEntries(
+            Object.entries(payload).map(([key, value]) => [
+                key,
+                this.sensitivePayloadField.test(key)
+                    ? "[REDACTED]"
+                    : this.sanitizeWebhookPayload(value),
+            ])
+        );
+    }
+
     public async receiveWebhook(input: WebhookInput) {
         const provider = input.provider.toLowerCase();
         let normalizedPayload: NormalizedWebhookPayload;

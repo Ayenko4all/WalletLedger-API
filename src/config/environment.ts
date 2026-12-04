@@ -2,6 +2,14 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
+const appName = process.env.APP_NAME || "Wallet Ledger";
+const configuredMailFromName =
+    process.env.MAIL_FROM_NAME || appName;
+const mailFromName = configuredMailFromName.replace(
+    /\$\{APP_NAME\}/g,
+    appName
+);
+
 const appUrl = process.env.APP_URL?.replace(/\/+$/, "") || "";
 const paymentCallback = process.env.PAYMENT_CALLBACK?.replace(/^\/+/, "") || "";
 const paymentCallbackUrl =
@@ -43,16 +51,30 @@ export const env = {
     paymentDefaultProvider: (
         process.env.PAYMENT_DEFAULT_PROVIDER || "paystack"
     ).toLowerCase(),
-    paymentCurrency: (
-        process.env.PAYMENT_CURRENCY || ""
-    ).toUpperCase(),
+    paymentCurrencies: (process.env.PAYMENT_CURRENCY || "")
+        .split(",")
+        .map((currency) => currency.trim().toUpperCase())
+        .filter(Boolean),
     paymentCallbackUrl,
     paymentFakeEnabled:
         process.env.PAYMENT_FAKE_ENABLED?.toLowerCase() === "true",
     paystackSecretKey: process.env.PAYSTACK_SECRET_KEY || "",
     paystackWebhookSecret: process.env.PAYSTACK_WEBHOOK_SECRET || "",
+    paystackSupportedCurrencies: (
+        process.env.PAYSTACK_SUPPORTED_CURRENCIES || "NGN"
+    )
+        .split(",")
+        .map((currency) => currency.trim().toUpperCase())
+        .filter(Boolean),
     paystackBaseUrl:
         process.env.PAYSTACK_BASE_URL || "https://api.paystack.co",
     stripeSecretKey: process.env.STRIPE_SECRET_KEY || "",
     stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || "",
+    mailMailer: (process.env.MAIL_MAILER || "smtp").toLowerCase(),
+    mailHost: process.env.MAIL_HOST || "",
+    mailPort: Number(process.env.MAIL_PORT) || 587,
+    mailUsername: process.env.MAIL_USERNAME || "",
+    mailPassword: process.env.MAIL_PASSWORD || "",
+    mailFromAddress: process.env.MAIL_FROM_ADDRESS || "",
+    mailFromName,
 };

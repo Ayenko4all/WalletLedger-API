@@ -2,11 +2,12 @@
 import { randomUUID } from "crypto";
 import { Transaction as DbTransaction } from "sequelize";
 
-import { Account, Transaction } from "../../models";
+import { Account, Transaction, User } from "../../models";
 import { AppError } from "../../shared/errors/AppError";
 import ledgerService from "../ledger/ledger.service";
 import idempotencyService from "../idempotency/idempotency.service";
 import { createTransferSchema } from "./transfer.validation";
+import { dispatchJob } from "../../../worker/job.queue";
 
 class TransferService {
     public async createTransfer(
@@ -29,7 +30,7 @@ class TransferService {
             throw new AppError("Idempotency-Key header is required", 400);
         }
 
-        return idempotencyService.runIdempotentOperation(
+        const result = await idempotencyService.runIdempotentOperation(
         {
             userId,
             operation: "TRANSFER",
@@ -170,9 +171,108 @@ class TransferService {
             });
         }
         );
+
+        await this.sendTransferNotifications(result.transaction);
+
+        return result;
+    }
+
+    private async sendTransferNotifications(
+        transaction: Transaction
+    ): Promise<void> {
+        if (
+            transaction.status !== "SUCCESSFUL" &&
+            transaction.status !== "FAILED"
+        ) {
+            return;
+        }
+
+        const accountIds = [
+            transaction.metadata?.fromAccountId,
+            transaction.metadata?.toAccountId,
+        ].filter((id): id is string => Boolean(id));
+
+        if (accountIds.length !== 2) {
+            throw new AppError(
+                "Transfer wallet information is missing for notification.",
+                500
+            );
+        }
+
+        const accounts = await Account.findAll({
+            where: { id: accountIds },
+            attributes: ["id", "userId"],
+        });
+
+        if (accounts.length !== accountIds.length) {
+            throw new AppError(
+                "Transfer wallet owners could not be resolved for notification.",
+                500
+            );
+        }
+
+        const userIds = [
+            ...new Set(
+                accounts
+                    .map((account) => account.userId)
+                    .filter((id): id is string => Boolean(id))
+            ),
+        ];
+        const users = await User.findAll({
+            where: { id: userIds },
+            attributes: ["id", "name", "email"],
+        });
+        const usersById = new Map(users.map((user) => [user.id, user]));
+        const notifiedUserIds = new Set(
+            transaction.metadata?.notificationEmailSentFor ?? []
+        );
+
+        for (const account of accounts) {
+            if (!account.userId) {
+                throw new AppError(
+                    "Transfer recipient is missing a user account.",
+                    500
+                );
+            }
+
+            if (notifiedUserIds.has(account.userId)) {
+                continue;
+            }
+
+            const user = usersById.get(account.userId);
+
+            if (!user) {
+                throw new AppError(
+                    "Transfer notification recipient was not found.",
+                    500
+                );
+            }
+
+            await dispatchJob({
+                queue: "notifications",
+                name: "notification.transaction-status",
+                payload: {
+                    recipient: user.email,
+                    recipientName: user.name,
+                    transactionType: transaction.type,
+                    reference: transaction.reference,
+                    amount: transaction.amount,
+                    currency: transaction.currency,
+                    status: transaction.status,
+                },
+            });
+
+            notifiedUserIds.add(user.id);
+            transaction.metadata = {
+                ...transaction.metadata,
+                notificationEmailSentFor: [...notifiedUserIds],
+            };
+            await transaction.save();
+        }
     }
 }
 
 export const transferService = new TransferService();
 
 export default transferService;
+

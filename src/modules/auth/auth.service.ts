@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import User from "../../models/User";
 import { AppError } from "../../shared/errors/AppError";
 import { env } from "../../config/environment";
+import { dispatchJob } from "../../../worker/job.queue";
 
 import {
     RegisterInput,
@@ -45,6 +46,12 @@ class AuthService {
             name: data.name,
             email,
             password: hashedPassword,
+        });
+
+        await dispatchJob({
+            queue: "notifications",
+            name: "notification.welcome",
+            payload: { recipient: user.email },
         });
 
         const token = generateToken(user.id);

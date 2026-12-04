@@ -4,28 +4,6 @@ import { AppError } from "../../shared/errors/AppError";
 import { env } from "../../config/environment";
 import { logger } from "../../config/logger";
 
-const sensitivePayloadField =
-    /authorization|secret|token|password|signature|card|cvc|cvv|email|phone|address|billing|shipping|customer/i;
-
-const sanitizeWebhookPayload = (payload: unknown): unknown => {
-    if (Array.isArray(payload)) {
-        return payload.map(sanitizeWebhookPayload);
-    }
-
-    if (typeof payload !== "object" || payload === null) {
-        return payload;
-    }
-
-    return Object.fromEntries(
-        Object.entries(payload).map(([key, value]) => [
-            key,
-            sensitivePayloadField.test(key)
-                ? "[REDACTED]"
-                : sanitizeWebhookPayload(value),
-        ])
-    );
-};
-
 class WebhookController {
     public store = async (
         req: Request,
@@ -44,7 +22,7 @@ class WebhookController {
             method: req.method,
             path: req.path,
             contentLength: req.get("content-length"),
-            payload: sanitizeWebhookPayload(req.body),
+            payload: webhookService.sanitizeWebhookPayload(req.body),
         });
 
         try {

@@ -3,12 +3,12 @@ import { z } from "zod";
 
 import { AppError } from "../../../shared/errors/AppError";
 import { env } from "../../../config/environment";
+import { logger } from "../../../config/logger";
 import { PaymentGateway } from "../contracts/payment-gateway";
 import {
     DepositPaymentDetails,
     PaymentIntent,
 } from "../payment.types";
-import stripeGateway from "./stripe.gateway";
 import {
     NormalizedWebhookPayload,
     paystackWebhookPayloadSchema,
@@ -32,36 +32,47 @@ class PaystackGateway implements PaymentGateway {
             throw new AppError("Paystack is not configured.", 503);
         }
 
+        if (!env.paystackSupportedCurrencies.includes(intent.currency.toUpperCase())) {
+            throw new AppError(
+                `Paystack does not support ${intent.currency.toUpperCase()} payments for this merchant.`,
+                422
+            );
+        }
+
         let response: Response;
+        const url = `${env.paystackBaseUrl.replace(/\/$/, "")}/transaction/initialize`;
+        const payload = {
+            email: intent.customerEmail,
+            amount: intent.amount,
+            currency: intent.currency,
+            reference: intent.reference,
+            ...(env.paymentCallbackUrl
+                ? { callback_url: env.paymentCallbackUrl }
+                : {}),
+            metadata: {
+                transactionId: intent.transactionId,
+                accountId: intent.accountId,
+            },
+        };
+
+        logger.info("Initializing Paystack transaction", {
+            url,
+            payload: {
+                ...payload,
+                email: this.maskEmail(payload.email),
+            },
+        });
 
         try {
-            response = await fetch(
-                `${env.paystackBaseUrl.replace(/\/$/, "")}/transaction/initialize`,
-                {
+            response = await fetch(url, {
                     method: "POST",
                     headers: {
                         Authorization: `Bearer ${env.paystackSecretKey}`,
                         "Content-Type": "application/json",
                     },
-                    body: JSON.stringify({
-                        email: intent.customerEmail,
-                        amount: intent.amount,
-                        currency: intent.currency,
-                        reference: intent.reference,
-                        ...(env.paymentCallbackUrl
-                            ? {
-                                  callback_url:
-                                      stripeGateway.getReturnUrl(),
-                              }
-                            : {}),
-                        metadata: {
-                            transactionId: intent.transactionId,
-                            accountId: intent.accountId,
-                        },
-                    }),
+                    body: JSON.stringify(payload),
                     signal: AbortSignal.timeout(15000),
-                }
-            );
+                });
         } catch (error) {
             if (
                 error instanceof TypeError ||
@@ -103,7 +114,19 @@ class PaystackGateway implements PaymentGateway {
         ) {
             throw new AppError(
                 "Paystack could not initialize the deposit payment.",
-                502
+                502,
+                {
+                    cause: {
+                        providerStatus: response.status,
+                        providerMessage:
+                            typeof responseBody === "object" &&
+                            responseBody !== null &&
+                            "message" in responseBody &&
+                            typeof responseBody.message === "string"
+                                ? responseBody.message
+                                : undefined,
+                    },
+                }
             );
         }
 
@@ -112,6 +135,16 @@ class PaystackGateway implements PaymentGateway {
             providerReference: parsed.data.data.reference,
             authorizationUrl: parsed.data.data.authorization_url,
         };
+    }
+
+    private maskEmail(email: string): string {
+        const [localPart, domain] = email.split("@");
+
+        if (!localPart || !domain) {
+            return "[redacted]";
+        }
+
+        return `${localPart[0]}***@${domain}`;
     }
 
     public verifyPaystackWebhook(

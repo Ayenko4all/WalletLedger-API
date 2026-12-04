@@ -1,4 +1,5 @@
 import sequelize from "../../config/database";
+import { env } from "../../config/environment";
 import {
     Account,
     Transaction,
@@ -6,13 +7,14 @@ import {
     WebhookEvent,
 } from "../../models";
 import { AppError } from "../../shared/errors/AppError";
-import { env } from "../../config/environment";
 import paymentManager from "./payment-manager";
 import {
     DepositPaymentDetails,
     PaymentProvider,
 } from "./payment.types";
 import { normalizedWebhookPayloadSchema } from "../webhooks/webhook.validation";
+import type { NotifiableTransactionStatus } from "../notifications/notification.types";
+import { dispatchJob } from "../../../worker/job.queue";
 
 class PaymentService {
     public resolvePaymentProvider(
@@ -88,11 +90,11 @@ class PaymentService {
             }
 
             if (
-                env.paymentCurrency &&
-                account.currency !== env.paymentCurrency
+                env.paymentCurrencies.length > 0 &&
+                !env.paymentCurrencies.includes(account.currency.toUpperCase())
             ) {
                 throw new AppError(
-                    `Payments are configured for ${env.paymentCurrency}.`,
+                    `Payments are configured for ${env.paymentCurrencies.join(", ")}.`,
                     400
                 );
             }
@@ -239,6 +241,10 @@ class PaymentService {
         }
 
         if (transaction.status === "SUCCESSFUL") {
+            await this.sendTransactionNotification(
+                transaction,
+                "SUCCESSFUL"
+            );
             return;
         }
 
@@ -250,6 +256,10 @@ class PaymentService {
                 payload.status === "FAILED" &&
                 transaction.status === "FAILED"
             ) {
+                await this.sendTransactionNotification(
+                    transaction,
+                    "FAILED"
+                );
                 return;
             }
 
@@ -264,15 +274,18 @@ class PaymentService {
                 "../deposits/deposit.service"
             );
 
-            if (payload.status === "SUCCESSFUL") {
-                await depositService.completeDeposit(transaction.id);
-            } else {
-                await depositService.failDeposit(
-                    transaction.id,
-                    `Payment failed at ${webhookEvent.provider}.`
-                );
-            }
+            const completedTransaction =
+                payload.status === "SUCCESSFUL"
+                    ? await depositService.completeDeposit(transaction.id)
+                    : await depositService.failDeposit(
+                          transaction.id,
+                          `Payment failed at ${webhookEvent.provider}.`
+                      );
 
+            await this.sendTransactionNotification(
+                completedTransaction,
+                payload.status === "SUCCESSFUL" ? "SUCCESSFUL" : "FAILED"
+            );
             return;
         }
 
@@ -281,15 +294,20 @@ class PaymentService {
                 "../withdrawals/withdrawal.service"
             );
 
-            if (payload.status === "SUCCESSFUL") {
-                await withdrawalService.completeWithdrawal(transaction.id);
-            } else {
-                await withdrawalService.failWithdrawal(
-                    transaction.id,
-                    `Payout failed at ${webhookEvent.provider}.`
-                );
-            }
+            const completedTransaction =
+                payload.status === "SUCCESSFUL"
+                    ? await withdrawalService.completeWithdrawal(
+                          transaction.id
+                      )
+                    : await withdrawalService.failWithdrawal(
+                          transaction.id,
+                          `Payout failed at ${webhookEvent.provider}.`
+                      );
 
+            await this.sendTransactionNotification(
+                completedTransaction,
+                payload.status === "SUCCESSFUL" ? "SUCCESSFUL" : "FAILED"
+            );
             return;
         }
 
@@ -297,6 +315,47 @@ class PaymentService {
             "Unsupported transaction type for payment webhook.",
             400
         );
+    }
+
+    private async sendTransactionNotification(
+        transaction: Transaction,
+        status: NotifiableTransactionStatus
+    ): Promise<void> {
+        const accountId = transaction.metadata?.accountId;
+
+        if (!accountId) {
+            return;
+        }
+
+        const account = await Account.findByPk(accountId, {
+            attributes: ["id", "userId"],
+        });
+
+        if (!account?.userId) {
+            return;
+        }
+
+        const user = await User.findByPk(account.userId, {
+            attributes: ["id", "name", "email"],
+        });
+
+        if (!user) {
+            return;
+        }
+
+        await dispatchJob({
+            queue: "notifications",
+            name: "notification.transaction-status",
+            payload: {
+                recipient: user.email,
+                recipientName: user.name,
+                transactionType: transaction.type,
+                reference: transaction.reference,
+                amount: transaction.amount,
+                currency: transaction.currency,
+                status,
+            },
+        });
     }
 
     private getAmount(amount: string): number {
@@ -373,3 +432,5 @@ class PaymentService {
 export const paymentService = new PaymentService();
 
 export default paymentService;
+
+
